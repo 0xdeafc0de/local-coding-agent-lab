@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyc
+orchestrator/logs/actions.log
+orchestrator/logs/tool_runs/
