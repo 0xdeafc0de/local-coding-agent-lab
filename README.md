@@ -4,14 +4,30 @@ A local-first coding agent backend that routes user requests to an Ollama-hosted
 
 The current implementation includes the core agent loop, confirmation gating for destructive writes, dry-run patch previews, isolated patch application in a Git worktree, crash recovery, integration tests, and container support.
 
-## Why This Project Exists
+## What This Project Is For
 
-Most coding agents are built around hosted APIs. This project is aimed at laptop-based development where you want:
-- local models instead of remote inference
-- explicit tool control instead of opaque autonomy
-- sandboxed repository access
-- auditable action logs and confirmation checkpoints
-- a codebase small enough to extend into a stronger agent over time
+There is no shortage of open-source local AI agents or coding assistants. This project is not trying to replace them.
+
+This repository is meant for education: to understand how agentic AI works, how an AI coding assistant is structured, and how to build your own local coding assistant step by step.
+
+The emphasis is on learning the moving parts clearly:
+- how a user request is turned into a model prompt
+- how a model response is constrained into a structured action
+- how tool execution is validated and sandboxed
+- how destructive operations are gated with confirmation
+- how logging, retries, recovery, and tests make the system usable
+
+If you want a production-grade assistant today, there are stronger open-source options to study or adopt directly. If you want to learn how one works by building it, this project is a good foundation.
+
+## Learning Goals
+
+This project is useful if you want to learn:
+- how to wire a local LLM into an application using Ollama
+- how to design a small agent loop around structured tool calls
+- how to implement file access safely inside a repository boundary
+- how to preview and apply code changes with Git isolation
+- how to test agent behavior at the parser, orchestrator, and HTTP levels
+- how to evolve a toy assistant into a more capable coding agent over time
 
 ## Current Capabilities
 
@@ -32,7 +48,7 @@ Most coding agents are built around hosted APIs. This project is aimed at laptop
 
 ## Choosing a Local Model
 
-For this kind of agent, raw benchmark quality is not enough. The model must also have reasonable agentic behavior:
+For learning and experimentation, raw benchmark quality is not enough. The model also needs reasonable agentic behavior:
 - it should follow a strict output schema reliably
 - it should pick the correct tool for the task
 - it should produce stable, low-drift action payloads
@@ -53,6 +69,23 @@ This project currently defaults to `gemma4:e4b`.
 It is not the final word in model quality. If you switch to a stronger local model with better tool-calling behavior, you can do so by changing `OLLAMA_MODEL`.
 
 Good candidates for experimentation are models that are explicitly tuned for coding, tool use, or function calling, provided they fit your machine and behave reliably with structured outputs.
+
+For this repository, the right model is the one that helps you observe agent behavior clearly. A smaller, responsive local model is often better for learning than a much larger model that is slower or harder to run repeatedly during development.
+
+## How the Assistant Works
+
+At a high level, the assistant follows this loop:
+
+1. Receive a user request over HTTP.
+2. Build a prompt with system instructions and examples.
+3. Send the prompt to a local Ollama model.
+4. Parse the model output into a structured action.
+5. Validate the requested file access against the repository boundary.
+6. Execute the allowed tool.
+7. Log the action and return the result.
+8. Require explicit confirmation before destructive writes are applied.
+
+This structure is intentionally simple so the architecture is easy to inspect and extend.
 
 ## Repository Layout
 
@@ -154,6 +187,8 @@ Health check:
 curl -s http://127.0.0.1:8000/health
 ```
 
+Once the API is running, the fastest way to understand the system is to send a request, inspect the returned action provenance, then read the corresponding implementation files in `orchestrator/`.
+
 ## Configuration
 
 Optional environment variables:
@@ -203,6 +238,19 @@ cc output/greet.c -o /tmp/greet
 
 Captured output may not display ANSI colors, but the program should compile and emit the expected escape codes.
 
+## Suggested Learning Path
+
+If you want to use this repository as a learning project, this order works well:
+
+1. Read `orchestrator/main.py` and `orchestrator/orchestrator.py` to understand the request flow.
+2. Read `orchestrator/prompt_templates.py` and `orchestrator/action_parser.py` to understand how structured actions are produced and parsed.
+3. Read `orchestrator/validator.py` and `orchestrator/tools/read_write.py` to understand safety boundaries.
+4. Run the unit tests to see the core behaviors in isolation.
+5. Run the HTTP integration tests to see the full request path.
+6. Modify the prompt or add a new tool to observe how the agent behavior changes.
+
+This project is intentionally small enough that you can trace the full control flow without needing a large framework.
+
 ## Build and Test
 
 There is no separate build step for the Python service.
@@ -215,6 +263,8 @@ uvicorn orchestrator.main:app --host 127.0.0.1 --port 8000
 ```
 
 Integration tests are included in the same `pytest` invocation.
+
+If your goal is learning, read the tests as documentation. They show the expected behavior of the parser, confirmation flow, tool execution, and recovery logic.
 
 ## Run With Docker
 
@@ -246,6 +296,8 @@ docker run --rm -p 8000:8000 \
 - patch apply runs in an isolated assistant worktree and returns commit metadata
 - pending confirmations are persisted in `orchestrator/logs/pending_confirmations.json`
 - completed confirmations are cached in `orchestrator/logs/completed_confirmations.json`
+
+These guardrails are part of the learning value of the project. A useful coding assistant is not just a model call. It also needs explicit boundaries, confirmation points, and operational recovery.
 
 ## Suggested Incremental Git Workflow
 
@@ -311,3 +363,15 @@ git push -u origin main
 - add symbol-aware code search and retrieval
 - add stronger evaluation and benchmark runs for local model selection
 - add a richer memory and task state layer
+
+## Educational Scope
+
+This project is best treated as a studyable reference implementation for a local coding assistant.
+
+It is a good fit for:
+- learning how to build an agent loop around a local model
+- experimenting with prompt design and structured outputs
+- understanding the engineering needed around tools, validation, and recovery
+- evolving a small assistant into a stronger coding agent in controlled steps
+
+It is not yet a full replacement for mature coding agents with broad tool ecosystems, large-context planning, or advanced IDE integrations.
